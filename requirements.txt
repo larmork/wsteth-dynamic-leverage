@@ -1,0 +1,2 @@
+fractal-defi==1.4.0
+matplotlib>=3.8
