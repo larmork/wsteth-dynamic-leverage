@@ -1,2 +1,3 @@
+# Python 3.10-3.13 (required by fractal-defi 1.4.0); pandas and numpy come with fractal-defi
 fractal-defi==1.4.0
 matplotlib>=3.8
