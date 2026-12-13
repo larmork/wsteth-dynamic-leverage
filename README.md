@@ -20,7 +20,7 @@ A loop posts wstETH as collateral, borrows WETH, turns it into more wstETH and p
 In this project the signal is the 14-day median of the Lido APR minus the rate at target of the interest-rate model (the Morpho API reports APY, hence the logarithm):
 
 ```math
-s_t = \operatorname{median}_{14\,\text{d}}(\text{Lido APR}) - \ln(1 + \text{rateAtTarget}_t)
+s_t = \mathrm{median}_{14\,\mathrm{d}}(\mathrm{Lido\ APR}) - \ln(1 + \mathrm{rateAtTarget}_t)
 ```
 
 The target leverage is 1 below `s0`, `L_max` above `s1` and linear in between:
