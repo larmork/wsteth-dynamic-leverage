@@ -1,5 +1,5 @@
 \documentclass[10pt,a4paper]{article}
-
+ 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
@@ -14,7 +14,7 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{xurl}
 \usepackage{microtype}
-
+ 
 \titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
 \titlespacing*{\section}{0pt}{1.3ex plus .4ex}{0.5ex plus .2ex}
 \setlength{\parskip}{0.3ex}
@@ -22,18 +22,18 @@
 \setlength{\emergencystretch}{2em}
 \setlength{\abovecaptionskip}{4pt}
 \setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
-
+ 
 \newcommand{\repo}{\url{https://github.com/larmork/wsteth-dynamic-leverage}}
-
+ 
 \begin{document}
-
+ 
 \begin{center}
   {\Large\bfseries Spread-Driven Leverage for wstETH/WETH Loops on Morpho Blue}\\[1.1em]
   {\large Ivan V. Gusakov}\\[0.3em]
     December 13, 2026\\
   \repo
 \end{center}
-
+ 
 \begin{quote}\small
 \noindent\textbf{Abstract.} A wstETH/WETH loop earns the Lido staking yield on several times its equity and pays
 the WETH borrow rate on its debt, so it lives on the spread between the two, which is thin and sometimes negative.
@@ -46,9 +46,9 @@ wstETH, and 2--3 points more than the cost-blind optimiser, which spends most of
 does not beat a static five-times loop: the gap is within $\pm0.2$ points, and its sign depends on the market. In
 short, this is a near-null result, and it is reported as such.
 \end{quote}
-
+ 
 \section{Introduction}
-
+ 
 Lido's wstETH is a non-rebasing wrapper of stETH: its balance stays fixed, while its value in stETH grows with each
 Lido oracle report~[2]. The essentials of a loop (Figure \ref{fig:loop}) are as follows: an externally owned account
 (EOA) posts wstETH as collateral on a lending market, borrows WETH, converts it into more wstETH and posts that too.
@@ -62,7 +62,7 @@ Thus the strategy receives the staking yield on $L$ units and pays the borrow ra
 pays off only when the spread $y-r$ is positive; then leverage multiplies it. This is not always the case, and
 negative spreads do happen: in July 2025 the ETH borrow rate on Aave rose from about 3\% to over 18\%~[8], while the
 Lido staking APR stayed at about 2.7\%.
-
+ 
 \begin{figure}[ht]
 \centering
 % Figure: mechanism of a wstETH/WETH loop.
@@ -82,29 +82,29 @@ Lido staking APR stayed at about 2.7\%.
 \end{tikzpicture}
 \caption{Schematic wstETH/WETH loop; a flash loan does all rounds in one transaction.}\label{fig:loop}
 \end{figure}
-
+ 
 Baude, Danos and El Khalloufi [1] solve an optimisation problem for such a loop: how much to borrow in each of several lending markets to maximise the yield, given that each market's borrow rate rises with its utilization. They backtest the solution on the two largest Morpho wstETH/WETH markets on Ethereum in Q1 2025. Their backtest re-optimises hourly or daily. Gas and slippage are neglected in their approach. Their optimiser was taken as the baseline in this work. This study asks a narrow question: does a slow rule, with leverage as a linear function of a smoothed spread, do better once real gas and sale costs are paid, and does it beat a loop with static leverage in that case?
-
+ 
 \section{Problem Statement}\label{sec:problem}
-
+ 
 The objective of the strategy is to maximise the net return of a single wstETH/WETH loop, measured as the compound
 annual growth rate (CAGR) in ETH over a test period after all costs. The position starts with 10~ETH of equity, and
 once a day the strategy decides which leverage to hold. The target instruments are wstETH as collateral and WETH as debt on two isolated Morpho Blue markets~[3].
 Market~1 (id \texttt{0xd0e5\ldots ec5d}, LLTV 94.5\%, created on 25 March 2024~[5]) is the main one. Market~2
 (id \texttt{0xb8fc\ldots a85e}, LLTV 96.5\%, created on 14 March 2024) is larger and is used as a robustness check.
 These are the same two Ethereum markets as in~[1], numbered the other way round.
-
+ 
 The market assumptions are as follows. Both markets use the AdaptiveCurveIRM~[3]: the borrow rate is a known
 function of utilization and of a rate at target, which adapts over days. Both markets use an oracle that prices
 wstETH at its exchange rate (stETH per wstETH, 1~stETH $=$ 1~ETH). The strategy takes the exchange rate, the staking APR and the gas
 price as given, but its own debt raises utilization and therefore the borrow rate it pays.
-
+ 
 The constraints are: leverage at most $L_{\max}$ (5 or 7); every change of the position is a single flash-loan transaction; an increase of debt may use at most 90\% of the free liquidity of the market; the position must not be liquidated.
-
+ 
 The position faces three risks: a borrow rate above the staking APR, a lack of
 liquidity in the market, and a discount of wstETH at the moment the position has to be closed. The dynamic rule tries to cut leverage when the spread shrinks, without paying for trades on noise.
 \section{Strategy}
-
+ 
 Let $\bar y_t$ be the median of the reported Lido APR over the last 14 days and $r^*_t$ the
 \emph{rateAtTarget} of the interest-rate model, the borrow rate the curve gives at its 90\% target utilization.
 The signal is
@@ -112,7 +112,7 @@ The signal is
   s_t = \bar y_t - \ln(1 + r^*_t).\label{eq:signal}
 \end{equation}
 The logarithm is needed because the Morpho API reports rates as APY; the median removes one-day spikes of the Lido APR.
-
+ 
 The target leverage is
 \begin{equation}
   L^*(s) = 1 + (L_{\max}-1)\,\min\!\Big(1, \max\!\Big(0, \frac{s-s_0}{s_1-s_0}\Big)\Big),\label{eq:rule}
@@ -123,7 +123,7 @@ are calibrated. The position is moved to $L^*$ only when $|L_t - L^*| > \delta$,
 leverage do not trigger a trade. New debt may not exceed $0.9\,(S_t-B_t)$, 90\% of the free liquidity, where $S_t$
 and $B_t$ are the WETH supplied and borrowed in the market excluding the position; debt already above this level is
 kept, not reduced.
-
+ 
 Every trade uses a Morpho flash loan, which is free~[3]. \emph{Entry:} flash-borrow the target
 debt $D^*=(L^*-1)E$, buy wstETH with $E+D^*$ at the exchange rate, post it, borrow $D^*$ and repay the flash loan.
 An \emph{increase} is the same without own capital. A \emph{decrease} repays $x$ WETH with a flash loan, withdraws
@@ -134,7 +134,7 @@ $(1-k)V = cV$ and debt by $kV$, so the leverage after the trade equals $L^*$, i.
 \end{equation}
 where $D^*=(L^*-1)E$ uses the equity before the trade. Without a sale cost $V=D-D^*$; the cost lowers the equity
 and the target debt, so slightly more is sold. The exit on the last day repays all debt and sells all collateral.
-
+ 
 The position's debt $D$ raises utilization from $u=B/S$ to $u'=(B+D)/S$. With rateAtTarget fixed over the
 day, the rate the position pays is the observed rate moved along the curve,
 \begin{equation}
@@ -142,9 +142,9 @@ day, the rate the position pays is the observed rate moved along the curve,
 \end{equation}
 where $c$ is the AdaptiveCurveIRM shape: $1/4$ at $u=0$, 1 at 90\% and 4 at $u=1$~[3]. Without the position's debt
 the model returns the observed rate.
-
+ 
 \section{Baselines and Improvement}
-
+ 
 Baude et al.~[1] maximise the expected yield $D\,(y-r(D))$ over the allocation of debt across markets, with
 leverage capped at $\ell_{\max}=5$. On one market the optimum is the largest $D\le\min\big((L_{\max}-1)E,\ S-B\big)$
 whose marginal cost $r(D)+D\,r'(D)$ does not exceed $y$. This single-market version is implemented with the reported
@@ -152,11 +152,11 @@ Lido APR as $y$ and the own-impact rate~\eqref{eq:impact}, in two variants: re-o
 which trades only if the expected yield improves by more than 20~bp. This implementation differs from~[1] in three ways: 1) one
 market at a time instead of a joint allocation; 2) daily bars and the borrow rate of the daily snapshot instead of hourly rates with a one-day moving average; 3) costs are charged. However, a comparison on the terms of~[1] was also made. Other baselines are the lending yield, static loops at $\times3$
 and $\times5$ entered once and never rebalanced, and holding wstETH.
-
-Relative to~[1], the strategy adds a smoothed signal, a no-trade band in place of re-optimisation from current rates, and real gas and sale costs. Parameters were calibrated on one period and tested on another.
-
+ 
+Relative to~[1], the strategy adds a smoothed signal, a no-trade band in place of re-optimisation from current rates, and real gas and sale costs. The thresholds $s_0$ and $s_1$ were calibrated on one period and tested on another.
+ 
 \section{Data}
-
+ 
 \begin{table}[h]
 \centering\footnotesize
 \caption{Data sources. Daily bars at 00:00 UTC, 26 March 2024 -- 30 November 2026 (980 bars per market).}\label{tab:data}
@@ -173,13 +173,13 @@ Gas & Etherscan, Average Gas Price, CSV export [7] & daily average gas price (gw
 \bottomrule
 \end{tabular}
 \end{table}
-
+ 
 The Lido series starts 100 days earlier so that the 14-day median is ready on the first bar. At bar $t$ the panel
-holds the last Lido report published at least one hour before $t$, so it contains no future information (in practice, the oldest report used is 10.7 hours old). Limitations: bars are
+holds the last Lido report published at least one hour before $t$, so it contains no future information (in practice, the report used is at most 11.7 hours older than the bar). Limitations: bars are
 daily snapshots, not averages. The sale cost $c=2$~bp is a rough estimate.
-
+ 
 \section{Backtesting Protocol and Implementation}
-
+ 
 The backtest uses fractal-defi 1.4.0~[4]. The entities extend the library's:
 \texttt{WstETHSpot} (\texttt{StakedETHEntity}) buys at the exchange rate and sells at the exchange rate minus $c$;
 \texttt{MorphoLoop} (\texttt{MorphoEntity}) holds collateral and debt, accrues the debt at the own-impact rate~\eqref{eq:impact} and
@@ -187,22 +187,22 @@ keeps the library's LLTV health check and liquidation; \texttt{LaggedSupply} (\t
 supply baseline; a \texttt{GasWallet} pays gas outside the position. The strategies extend \texttt{BaseStrategy}:
 a shared \texttt{LoopBase} does entry, flash-loan rebalancing and exit, and \texttt{DynamicLoop}, \texttt{BaudeLoop}
 and \texttt{StaticLoop} only set the target debt and the trading condition.
-
+ 
 \textbf{Execution and costs.} WETH$\to$wstETH is free
 (stake and wrap); wstETH$\to$WETH pays $c=2$~bp for the DEX fee and slippage (a rough estimate). Every transaction (entry, each
 rebalance, exit) pays 560{,}000 gas at the daily average gas price, the median of real flash-loan loop transactions observed
 on Etherscan.
-
+ 
 \textbf{Regime split.} Split~A calibrates on 26 March -- 31 December 2024 and tests on 1 January 2025 --
 30 November 2026 (23 months). Split~B calibrates on the sample period of~[1], 1 January -- 31 March 2025, and tests
 on 1 April 2025 -- 30 November 2026. Every test run is repeated without gas and sale cost.
-
+ 
 \textbf{Metrics.} Net PnL in ETH; CAGR; volatility of daily NAV returns; Sharpe ratio of daily returns in excess of
 the WETH supply rate; maximum drawdown; minimum health factor and the drop to liquidation $1-1/\mathrm{HF}_{\min}$;
 average leverage; number of transactions; gas and sale cost in ETH.
-
+ 
 \section{Calibration}
-
+ 
 The grid is $s_0\in\{-0.5,-0.25,0,0.25,0.5\}\%$ and $s_1\in\{0.25,0.5,1,2,4\}\%$ with $s_1>s_0$. The pair with the
 highest CAGR after costs on the calibration period is chosen, ties going to fewer transactions, once for each market,
 split and $L_{\max}$. The window (14 days) and the band (0.5) are fixed, not tuned. Seven of the eight calibrations
@@ -210,16 +210,16 @@ chose $s_0=-0.5\%$, $s_1=0.25\%$, both on the edge of the grid. The exception (m
 $s_1=4\%$, which keeps leverage low. Figure~\ref{fig:signal} shows why. In both calibration windows the spread stayed mostly above
 0.25\%, so the best thresholds are those that keep full leverage, and $s_0$ is not identified by the data. In the
 test period the spread came close to or below $s_1$ in early and late 2026, so the rule cut leverage a few times.
-
+ 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.86\textwidth]{figures/signal.png}
 \caption{Signal $s_t$ on both markets with the thresholds of split~A, $L_{\max}=5$: $s_0$ dashed, $s_1$ dotted.
 The vertical line ends the calibration period.}\label{fig:signal}
 \end{figure}
-
+ 
 \section{Results}
-
+ 
 \begin{table}[t]
 \centering\footnotesize
 \caption{CAGR on the test period, \%. M1, M2: markets; A, B: splits. Without costs: no gas and no sale cost, same
@@ -241,7 +241,7 @@ WETH supply             & 1.74 & 1.78 & 2.00 & 1.99 & 1.80 & 1.80 & 2.06 & 2.01 
 \bottomrule
 \end{tabular}
 \end{table}
-
+ 
 \begin{table}[t]
 \centering\footnotesize
 \setlength{\tabcolsep}{4.5pt}
@@ -262,31 +262,31 @@ WETH supply           & 0.33 & 1.74 & $-7.00$ & $-0.11$ & -- & -- & -- & 2 & 0.0
 \bottomrule
 \end{tabular}
 \end{table}
-
+ 
 Tables~\ref{tab:cagr} and~\ref{tab:m1a} and Figure~\ref{fig:nav} give the test results. Four findings stand out.
-
+ 
 \emph{Costs decide the comparison with~[1].} Without costs the optimiser of~[1] earns 4.3--4.8\%, at or near the top
 in every market and split, against 3.3--3.8\% for the dynamic rule with $L_{\max}=5$. With costs it falls to 0.5--1.4\% with the
 20~bp rule and to between $-1.3$ and 0.7\% when re-optimised every day. On market~1 in split~A it traded on 191 days
 and sold about 2{,}700~ETH of wstETH from 10~ETH of capital. The sale cost (0.54~ETH) and gas (0.27~ETH) took almost
 all of its 0.9~ETH gain. The dynamic rule traded on 16 days and paid 0.04~ETH in total.
-
+ 
 \emph{The dynamic rule does not beat a static loop.} Before costs it is 0.0--0.2 points ahead of static $\times5$ in
 all four cases; after costs it is 0.07--0.08 points ahead on market~1 and 0.18--0.20 points behind on market~2.
-
+ 
 \emph{Leverage pays modestly.} Static loops and the dynamic rule earn 3.0--3.7\% against 2.6\% for holding wstETH
 and 1.7--2.0\% for supplying WETH: 0.5--1.1 points above staking for three to five times the exposure.
-
+ 
 \emph{More leverage did not help.} With $L_{\max}=7$ the rule is worse than with 5 in three of four cases and better
 only on market~2 in split~B (3.85\%). On market~1 its drawdown in the low-spread episode of early 2026 was $-1.44\%$
 against $-0.33\%$, and its minimum health factor fell to 1.10.
-
+ 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/nav_split_A.png}
 \caption{NAV over capital in split~A. Rows: markets; columns: with and without gas and sale cost.}\label{fig:nav}
 \end{figure}
-
+ 
 \textbf{Check against~[1].} Table~\ref{tab:q1} runs this paper's implementation of their rule in their setting (Q1 2025,
 every day, no fee, no gas, no exit) on each market alone, next to their Table~2. Staking matches. With \$10k, a joint
 optimiser over two markets should do at least as well as the better single market, yet market~1 alone gives 7.00\%
@@ -294,7 +294,7 @@ against their 5.8\%: the model here is about 1.2 points more optimistic for smal
 single-market numbers are below their two-market 3.7\%, as expected when own impact dominates. Their numbers are not
 reproduced, and no replication is claimed. Possible causes, not tested here, are the daily data and the daily snapshot
 of the borrow rate instead of its one-day moving average.
-
+ 
 \begin{table}[h]
 \centering\footnotesize
 \caption{APY, \%, 1 January -- 1 April 2025, rule of~[1] every day, no fee, no gas. Capital converted at
@@ -309,13 +309,13 @@ Staking (hold wstETH) & 3.10 & 3.10 & 3.1 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
+ 
 \section{Risk}\label{sec:risk}
-
+ 
 No run was liquidated. The main risk covered is the price of the exit sale; the influence of a depeg before the exit,
 however, was not analysed. A sale at a discount $d$ to the exchange rate costs about $L\cdot d$
 of equity. Table~\ref{tab:depeg} closes every run of split~A at a discount on its last day.
-
+ 
 \begin{table}[h]
 \centering\footnotesize
 \caption{CAGR, \%, split A with costs, when the exit sale is made at a discount $d$ to the exchange rate.}\label{tab:depeg}
@@ -335,30 +335,30 @@ WETH supply           & 1.74 & 1.74 & 1.74 & 2.00 & 2.00 & 2.00 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
+ 
 \section{Limitations and Future Work}\label{sec:limits}
-
-The test is one price path of 20--23 months. The sale cost does not grow with size; gas per transaction comes from small amount of real transactions. A depeg enters only at the exit. Only the position's debt moves utilization in the own-impact model;
+ 
+The test is one price path of 20--23 months. The sale cost does not grow with size; gas per transaction comes from small amount of real transactions, none of them a deleverage. A depeg enters only at the exit. Only the position's debt moves utilization in the own-impact model;
 rateAtTarget and other users do not react. The calibrated thresholds sit on the edge of the grid.
-
+ 
 Two extensions follow. First, the cost-aware rebalancing rule of~[1] (Section~5 there), which their backtest does
 not use, is the natural next baseline. Second, Lido Lend~[9] is an isolated-market lending protocol built on a fork of
 Morpho Blue. Its WETH/wstETH market is configured with LLTV 98\%, the WstEthRateOracle and an AdaptiveCurveIrm with
 a maximum borrow rate of 4.47\% APR. The cap bounds the negative carry of a loop. Its vaults add a fallback exit that pays lenders from free liquidity first and, where the market enables settlement,
 settles the rest against borrowers at the oracle price: a new way for a loop to be closed.
-
+ 
 \section{Conclusion}
-
-A wstETH/WETH loop at five times leverage earned about 0.7\% a year above staking in 2025--2026. Smoothing the
+ 
+A wstETH/WETH loop at five times leverage earned 0.5--1.1 points a year above staking in 2025--2026. Smoothing the
 signal and adding a no-trade band turn a cost-blind optimiser that loses most of its gain to trading into a rule
 that keeps it. The rule does not beat a static loop: the spread was positive most of the time, and the best rule was
 to stay levered. In these tests the risk that matters most is not liquidation but the price at which wstETH can be sold
 when the position must be closed.
-
+ 
 \paragraph{Reproducibility and LLM use.} The repository (\repo) contains the notebook, the cached daily panels and
 the gas CSV, so that it runs without API keys, and the result tables \texttt{data/results\_*.csv}, from which every
 number here is taken. LLM assistants were used for code development and for editing this text.
-
+ 
 \section*{References}
 \small
 \begin{enumerate}
@@ -380,5 +380,6 @@ number here is taken. LLM assistants were used for code development and for edit
 \item Lido, ``Lido Lend,'' ``Architecture'' and ``WETH/wstETH market,'' \url{https://docs.lido.fi/lend},
   \url{https://docs.lido.fi/lend/architecture}, \url{https://docs.lido.fi/lend/markets/weth-wsteth}
 \end{enumerate}
-
+ 
 \end{document}
+ 
